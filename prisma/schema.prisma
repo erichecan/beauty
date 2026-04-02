@@ -1,0 +1,260 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── Enums ───────────────────────────────────────────────────────────────────
+
+enum Role {
+  OWNER
+  MANAGER
+  TECHNICIAN
+}
+
+enum MemberLevel {
+  REGULAR
+  SILVER
+  GOLD
+  DIAMOND
+}
+
+enum AppointmentStatus {
+  PENDING
+  CONFIRMED
+  CHECKED_IN
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+}
+
+enum WorkstationType {
+  MANICURE
+  PEDICURE
+}
+
+enum ServiceCategory {
+  MANICURE
+  PEDICURE
+  NAIL_ART
+  REMOVAL
+  OTHER
+}
+
+// ─── Store ───────────────────────────────────────────────────────────────────
+
+model Store {
+  id           String   @id @default(cuid())
+  name         String
+  slug         String   @unique
+  address      String
+  city         String
+  state        String
+  zip          String
+  phone        String
+  email        String?
+  timezone     String   @default("America/New_York")
+  workingHours Json
+  description  String?
+  imageUrl     String?
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  staff        Staff[]
+  workstations Workstation[]
+  services     Service[]
+  appointments Appointment[]
+}
+
+// ─── Staff ───────────────────────────────────────────────────────────────────
+
+model Staff {
+  id        String   @id @default(cuid())
+  storeId   String
+  store     Store    @relation(fields: [storeId], references: [id])
+  name      String
+  phone     String?
+  email     String?  @unique
+  password  String?
+  role      Role     @default(TECHNICIAN)
+  bio       String?
+  avatarUrl String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  commissions  Commission[]
+  schedules    StaffSchedule[]
+  appointments Appointment[]
+}
+
+model Commission {
+  id        String   @id @default(cuid())
+  staffId   String
+  staff     Staff    @relation(fields: [staffId], references: [id], onDelete: Cascade)
+  serviceId String?
+  rate      Decimal  @db.Decimal(5, 4)
+}
+
+model StaffSchedule {
+  id        String  @id @default(cuid())
+  staffId   String
+  staff     Staff   @relation(fields: [staffId], references: [id], onDelete: Cascade)
+  dayOfWeek Int
+  startTime String
+  endTime   String
+  isOff     Boolean @default(false)
+}
+
+// ─── Workstation ─────────────────────────────────────────────────────────────
+
+model Workstation {
+  id       String          @id @default(cuid())
+  storeId  String
+  store    Store           @relation(fields: [storeId], references: [id])
+  name     String
+  type     WorkstationType
+  isActive Boolean         @default(true)
+
+  appointments Appointment[]
+}
+
+// ─── Services & Add-ons ───────────────────────────────────────────────────────
+
+model Service {
+  id          String          @id @default(cuid())
+  storeId     String
+  store       Store           @relation(fields: [storeId], references: [id])
+  name        String
+  category    ServiceCategory
+  description String?
+  durationMin Int
+  price       Decimal         @db.Decimal(10, 2)
+  memberPrice Decimal?        @db.Decimal(10, 2)
+  isActive    Boolean         @default(true)
+  sortOrder   Int             @default(0)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  addons              ServiceAddon[]
+  appointmentServices AppointmentService[]
+}
+
+model ServiceAddon {
+  id          String  @id @default(cuid())
+  serviceId   String
+  service     Service @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  name        String
+  durationMin Int
+  price       Decimal @db.Decimal(10, 2)
+  isActive    Boolean @default(true)
+  sortOrder   Int     @default(0)
+
+  appointmentAddons AppointmentAddon[]
+}
+
+// ─── Customer / Member ────────────────────────────────────────────────────────
+
+model Customer {
+  id           String      @id @default(cuid())
+  email        String      @unique
+  phone        String?
+  name         String
+  passwordHash String?
+  nailShape    String?
+  nailLength   String?
+  colorPrefs   String[]
+  nailNotes    String?
+  allergyNotes String?
+  memberLevel  MemberLevel @default(REGULAR)
+  totalSpent   Decimal     @default(0) @db.Decimal(10, 2)
+  pointBalance Int         @default(0)
+  walletBalance Decimal    @default(0) @db.Decimal(10, 2)
+  referralCode String?     @unique
+  referredById String?
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  appointments       Appointment[]
+  pointTransactions  PointTransaction[]
+  walletTransactions WalletTransaction[]
+}
+
+// ─── Appointment ──────────────────────────────────────────────────────────────
+
+model Appointment {
+  id              String            @id @default(cuid())
+  storeId         String
+  store           Store             @relation(fields: [storeId], references: [id])
+  customerId      String
+  customer        Customer          @relation(fields: [customerId], references: [id])
+  staffId         String?
+  staff           Staff?            @relation(fields: [staffId], references: [id])
+  workstationId   String?
+  workstation     Workstation?      @relation(fields: [workstationId], references: [id])
+  startTime       DateTime
+  endTime         DateTime
+  status          AppointmentStatus @default(PENDING)
+  totalPrice      Decimal           @db.Decimal(10, 2)
+  depositPaid     Decimal           @default(0) @db.Decimal(10, 2)
+  stripePaymentId String?
+  notes           String?
+  staffNotes      String?
+  referenceImages String[]
+  reminderSent    Boolean           @default(false)
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  services AppointmentService[]
+}
+
+model AppointmentService {
+  id               String      @id @default(cuid())
+  appointmentId    String
+  appointment      Appointment @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+  serviceId        String
+  service          Service     @relation(fields: [serviceId], references: [id])
+  priceSnapshot    Decimal     @db.Decimal(10, 2)
+  durationSnapshot Int
+
+  addons AppointmentAddon[]
+}
+
+model AppointmentAddon {
+  id                   String             @id @default(cuid())
+  appointmentServiceId String
+  appointmentService   AppointmentService @relation(fields: [appointmentServiceId], references: [id], onDelete: Cascade)
+  addonId              String
+  addon                ServiceAddon       @relation(fields: [addonId], references: [id])
+  priceSnapshot        Decimal            @db.Decimal(10, 2)
+  durationSnapshot     Int
+}
+
+// ─── Points & Wallet ─────────────────────────────────────────────────────────
+
+model PointTransaction {
+  id          String   @id @default(cuid())
+  customerId  String
+  customer    Customer @relation(fields: [customerId], references: [id])
+  delta       Int
+  reason      String
+  referenceId String?
+  note        String?
+  expiresAt   DateTime?
+  createdAt   DateTime @default(now())
+}
+
+model WalletTransaction {
+  id          String   @id @default(cuid())
+  customerId  String
+  customer    Customer @relation(fields: [customerId], references: [id])
+  delta       Decimal  @db.Decimal(10, 2)
+  reason      String
+  referenceId String?
+  note        String?
+  createdAt   DateTime @default(now())
+}
