@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { LayoutDashboard, Calendar, Users, UserCog, Scissors, BarChart2, Settings, LogOut } from "lucide-react";
+import { LayoutDashboard, Calendar, Users, UserCog, Scissors, BarChart2, Settings, LogOut, QrCode } from "lucide-react";
 
 const NAV = [
   { href: "/admin/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -7,6 +7,7 @@ const NAV = [
   { href: "/admin/customers", label: "Customers", icon: Users },
   { href: "/admin/staff", label: "Staff", icon: UserCog },
   { href: "/admin/services", label: "Services", icon: Scissors },
+  { href: "/admin/stores", label: "Stores / QR", icon: QrCode },
   { href: "/admin/reports", label: "Reports", icon: BarChart2 },
   { href: "/admin/settings", label: "Settings", icon: Settings },
 ];

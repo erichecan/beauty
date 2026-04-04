@@ -1,8 +1,9 @@
 import { prisma } from "@/lib/prisma";
 import { formatCurrency } from "@/lib/utils";
 import { StatsCard } from "@/components/admin/StatsCard";
+import { RevenueChart } from "@/components/admin/RevenueChart";
 import { Calendar, DollarSign, Users, TrendingUp, Clock, CheckCircle } from "lucide-react";
-import { startOfDay, endOfDay, startOfMonth, endOfMonth } from "date-fns";
+import { startOfDay, endOfDay, startOfMonth, endOfMonth, subMonths, subDays, format } from "date-fns";
 import Link from "next/link";
 
 async function getDashboardData() {
@@ -11,13 +12,19 @@ async function getDashboardData() {
   const todayEnd = endOfDay(now);
   const monthStart = startOfMonth(now);
   const monthEnd = endOfMonth(now);
+  const lastMonthStart = startOfMonth(subMonths(now, 1));
+  const lastMonthEnd = endOfMonth(subMonths(now, 1));
 
   const [
     todayAppointments,
     monthAppointments,
+    lastMonthAppointments,
     totalCustomers,
+    newCustomersThisMonth,
+    newCustomersLastMonth,
     stores,
     upcomingToday,
+    last30DaysAppointments,
   ] = await Promise.all([
     prisma.appointment.count({
       where: { startTime: { gte: todayStart, lte: todayEnd }, status: { notIn: ["CANCELLED"] } },
@@ -26,7 +33,13 @@ async function getDashboardData() {
       where: { startTime: { gte: monthStart, lte: monthEnd }, status: "COMPLETED" },
       select: { totalPrice: true },
     }),
+    prisma.appointment.findMany({
+      where: { startTime: { gte: lastMonthStart, lte: lastMonthEnd }, status: "COMPLETED" },
+      select: { totalPrice: true },
+    }),
     prisma.customer.count(),
+    prisma.customer.count({ where: { createdAt: { gte: monthStart } } }),
+    prisma.customer.count({ where: { createdAt: { gte: lastMonthStart, lte: lastMonthEnd } } }),
     prisma.store.findMany({ where: { isActive: true }, select: { id: true, name: true } }),
     prisma.appointment.findMany({
       where: {
@@ -42,15 +55,69 @@ async function getDashboardData() {
         services: { include: { service: { select: { name: true } } } },
       },
     }),
+    // Revenue per day for last 30 days
+    prisma.appointment.findMany({
+      where: {
+        startTime: { gte: subDays(now, 30), lte: todayEnd },
+        status: "COMPLETED",
+      },
+      select: { startTime: true, totalPrice: true },
+    }),
   ]);
 
   const monthRevenue = monthAppointments.reduce((sum, a) => sum + Number(a.totalPrice), 0);
+  const lastMonthRevenue = lastMonthAppointments.reduce((sum, a) => sum + Number(a.totalPrice), 0);
 
-  return { todayAppointments, monthRevenue, totalCustomers, stores, upcomingToday };
+  const avgTicket = monthAppointments.length > 0 ? monthRevenue / monthAppointments.length : 0;
+  const lastAvgTicket = lastMonthAppointments.length > 0 ? lastMonthRevenue / lastMonthAppointments.length : 0;
+
+  // Aggregate daily revenue for chart
+  const dailyMap: Record<string, number> = {};
+  for (let i = 29; i >= 0; i--) {
+    const d = format(subDays(now, i), "MM/dd");
+    dailyMap[d] = 0;
+  }
+  for (const appt of last30DaysAppointments) {
+    const key = format(new Date(appt.startTime), "MM/dd");
+    if (key in dailyMap) {
+      dailyMap[key] += Number(appt.totalPrice);
+    }
+  }
+  const chartData = Object.entries(dailyMap).map(([date, revenue]) => ({ date, revenue }));
+
+  // Trend calculations
+  const revenueTrend = lastMonthRevenue > 0
+    ? `${((monthRevenue - lastMonthRevenue) / lastMonthRevenue * 100).toFixed(0)}% vs last month`
+    : undefined;
+  const appointmentTrend = lastMonthAppointments.length > 0
+    ? `${((monthAppointments.length - lastMonthAppointments.length) / lastMonthAppointments.length * 100).toFixed(0)}% vs last month`
+    : undefined;
+  const customerTrend = lastMonthRevenue > 0
+    ? `${((newCustomersThisMonth - newCustomersLastMonth) / Math.max(newCustomersLastMonth, 1) * 100).toFixed(0)}% vs last month`
+    : undefined;
+  const ticketTrend = lastAvgTicket > 0
+    ? `${((avgTicket - lastAvgTicket) / lastAvgTicket * 100).toFixed(0)}% vs last month`
+    : undefined;
+
+  return {
+    todayAppointments,
+    monthRevenue,
+    monthAppointmentCount: monthAppointments.length,
+    totalCustomers,
+    newCustomersThisMonth,
+    avgTicket,
+    stores,
+    upcomingToday,
+    chartData,
+    revenueTrend: revenueTrend ? { value: revenueTrend, positive: monthRevenue >= lastMonthRevenue } : undefined,
+    appointmentTrend: appointmentTrend ? { value: appointmentTrend, positive: monthAppointments.length >= lastMonthAppointments.length } : undefined,
+    customerTrend: customerTrend ? { value: customerTrend, positive: newCustomersThisMonth >= newCustomersLastMonth } : undefined,
+    ticketTrend: ticketTrend ? { value: ticketTrend, positive: avgTicket >= lastAvgTicket } : undefined,
+  };
 }
 
 export default async function DashboardPage() {
-  const { todayAppointments, monthRevenue, totalCustomers, stores, upcomingToday } = await getDashboardData();
+  const data = await getDashboardData();
 
   return (
     <div className="p-8">
@@ -61,36 +128,45 @@ export default async function DashboardPage() {
         </p>
       </div>
 
-      {/* Stats */}
+      {/* KPI Stats */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
         <StatsCard
-          title="Today's Appointments"
-          value={todayAppointments}
-          icon={Calendar}
-          color="rose"
-          sub="all locations"
-        />
-        <StatsCard
           title="Monthly Revenue"
-          value={formatCurrency(monthRevenue)}
+          value={formatCurrency(data.monthRevenue)}
           icon={DollarSign}
           color="emerald"
+          trend={data.revenueTrend}
           sub="completed visits"
         />
         <StatsCard
-          title="Total Customers"
-          value={totalCustomers.toLocaleString()}
-          icon={Users}
-          color="blue"
-          sub="registered members"
+          title="Appointments"
+          value={data.monthAppointmentCount}
+          icon={Calendar}
+          color="rose"
+          trend={data.appointmentTrend}
+          sub="this month"
         />
         <StatsCard
-          title="Locations"
-          value={stores.length}
+          title="New Customers"
+          value={data.newCustomersThisMonth}
+          icon={Users}
+          color="blue"
+          trend={data.customerTrend}
+          sub={`${data.totalCustomers} total`}
+        />
+        <StatsCard
+          title="Avg. Ticket"
+          value={formatCurrency(data.avgTicket)}
           icon={TrendingUp}
           color="amber"
-          sub="active stores"
+          trend={data.ticketTrend}
+          sub="per visit"
         />
+      </div>
+
+      {/* Revenue Chart */}
+      <div className="mb-8">
+        <RevenueChart data={data.chartData} />
       </div>
 
       {/* Upcoming appointments */}
@@ -98,21 +174,21 @@ export default async function DashboardPage() {
         <div className="p-5 border-b border-neutral-100 flex items-center justify-between">
           <h2 className="font-semibold text-neutral-900 flex items-center gap-2">
             <Clock className="w-4 h-4 text-neutral-400" />
-            Upcoming Today
+            Upcoming Today ({data.todayAppointments} total)
           </h2>
           <Link href="/admin/appointments" className="text-sm text-rose-500 hover:underline">
             View all →
           </Link>
         </div>
 
-        {upcomingToday.length === 0 ? (
+        {data.upcomingToday.length === 0 ? (
           <div className="p-8 text-center text-neutral-400">
             <CheckCircle className="w-8 h-8 mx-auto mb-2 opacity-50" />
             <p>No more appointments today</p>
           </div>
         ) : (
           <div className="divide-y divide-neutral-100">
-            {upcomingToday.map((appt) => {
+            {data.upcomingToday.map((appt) => {
               const serviceNames = appt.services.map((s) => s.service.name).join(", ");
               return (
                 <div key={appt.id} className="px-5 py-4 flex items-center gap-4">
@@ -145,7 +221,7 @@ export default async function DashboardPage() {
 
       {/* Stores quick links */}
       <div className="mt-6 grid grid-cols-1 sm:grid-cols-3 gap-4">
-        {stores.map((store) => (
+        {data.stores.map((store) => (
           <Link
             key={store.id}
             href={`/admin/appointments?storeId=${store.id}`}

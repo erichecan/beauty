@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { MapPin, Phone, Clock } from "lucide-react";
+import { HomeSearchBar } from "@/components/customer/HomeSearchBar";
 
 async function getStores() {
   return prisma.store.findMany({ where: { isActive: true }, orderBy: { name: "asc" } });
@@ -8,39 +9,49 @@ async function getStores() {
 
 export default async function HomePage() {
   const stores = await getStores();
+  const storeOptions = stores.map((s) => ({ id: s.id, name: s.name, slug: s.slug }));
 
   return (
     <div className="bg-[#F5F5F7]">
-      {/* Hero */}
-      <section className="bg-white pt-24 pb-20 px-6 text-center">
-        <p className="text-sm font-medium text-rose-500 tracking-widest uppercase mb-4">
-          Online Booking
-        </p>
-        <h1 className="text-5xl sm:text-6xl font-bold text-neutral-900 tracking-tight leading-[1.08]">
-          Beautiful nails,<br />
-          <span className="text-rose-500">on your schedule.</span>
-        </h1>
-        <p className="mt-6 text-lg text-neutral-500 max-w-xl mx-auto leading-relaxed">
-          Book at any of our 3 Seattle locations. Gel, acrylics, nail art — fully customizable.
-        </p>
-        <div className="mt-10 flex flex-wrap gap-3 justify-center">
-          {["✓ 即时确认", "✓ 选择技师", "✓ 工艺自由组合", "✓ 会员积分返还"].map((f) => (
-            <span key={f} className="text-sm text-neutral-500 bg-neutral-50 border border-neutral-200 px-4 py-1.5 rounded-full">
-              {f}
-            </span>
-          ))}
+      {/* Hero with gradient */}
+      <section className="relative bg-gradient-to-br from-rose-50 via-pink-50 to-purple-50 pt-24 pb-20 px-6 text-center overflow-hidden">
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,rgba(251,113,133,0.08),transparent_50%)]" />
+        <div className="relative z-10">
+          <p className="text-sm font-medium text-rose-500 tracking-widest uppercase mb-4">
+            Online Booking
+          </p>
+          <h1 className="text-5xl sm:text-6xl font-bold text-neutral-900 tracking-tight leading-[1.08]">
+            Beautiful nails,<br />
+            <span className="text-rose-500">on your schedule.</span>
+          </h1>
+          <p className="mt-6 text-lg text-neutral-500 max-w-xl mx-auto leading-relaxed">
+            Book at any of our {stores.length} Seattle locations. Gel, acrylics, nail art — fully customizable.
+          </p>
+
+          {/* Search Bar */}
+          <div className="mt-10 max-w-2xl mx-auto">
+            <HomeSearchBar stores={storeOptions} />
+          </div>
+
+          <div className="mt-8 flex flex-wrap gap-3 justify-center">
+            {["Instant confirmation", "Choose your tech", "Custom add-ons", "Earn rewards"].map((f) => (
+              <span key={f} className="text-sm text-neutral-500 bg-white/70 backdrop-blur border border-white/50 px-4 py-1.5 rounded-full">
+                ✓ {f}
+              </span>
+            ))}
+          </div>
         </div>
       </section>
 
       {/* Store cards */}
       <section className="max-w-5xl mx-auto px-6 py-20">
-        <h2 className="text-2xl font-bold text-neutral-900 mb-2">选择门店</h2>
-        <p className="text-neutral-400 mb-10 text-sm">选择距离您最近的门店，查看服务并预约</p>
+        <h2 className="text-2xl font-bold text-neutral-900 mb-2">Our Locations</h2>
+        <p className="text-neutral-400 mb-10 text-sm">Choose the nearest location to view services and book</p>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
           {stores.length === 0 ? (
             <div className="col-span-3 py-20 text-center text-neutral-300 text-sm">
-              门店信息准备中...
+              Coming soon...
             </div>
           ) : (
             stores.map((store) => {
@@ -76,16 +87,16 @@ export default async function HomePage() {
                         <div className="flex items-center gap-2.5">
                           <Clock className="w-4 h-4 flex-shrink-0 text-neutral-300" />
                           {todayHours.isOpen ? (
-                            <span className="text-emerald-500">今日营业 {todayHours.open}–{todayHours.close}</span>
+                            <span className="text-emerald-500">Open today {todayHours.open}–{todayHours.close}</span>
                           ) : (
-                            <span className="text-neutral-300">今日休息</span>
+                            <span className="text-neutral-300">Closed today</span>
                           )}
                         </div>
                       )}
                     </div>
 
                     <div className="mt-6 pt-5 border-t border-neutral-50 flex items-center justify-between">
-                      <span className="text-sm text-rose-500 font-medium">立即预约</span>
+                      <span className="text-sm text-rose-500 font-medium">Book Now</span>
                       <span className="w-7 h-7 rounded-full bg-rose-50 flex items-center justify-center text-rose-400 group-hover:bg-rose-500 group-hover:text-white transition-all">
                         →
                       </span>
@@ -101,12 +112,12 @@ export default async function HomePage() {
       {/* Why section */}
       <section className="bg-white py-24 px-6">
         <div className="max-w-4xl mx-auto text-center">
-          <h2 className="text-3xl font-bold text-neutral-900 mb-16">为什么选择 Luxe Nails</h2>
+          <h2 className="text-3xl font-bold text-neutral-900 mb-16">Why Choose Luxe Nails</h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-12">
             {[
-              { icon: "🎨", title: "工艺自由组合", desc: "上传灵感图片，选择专属工艺叠加，技师精准还原您的设计。" },
-              { icon: "⭐", title: "会员积分体系", desc: "每次消费积分，消费满额自动升级，专属折扣持续回馈。" },
-              { icon: "🗓️", title: "全程在线管理", desc: "预约、修改、取消均可在线完成，无需致电等待。" },
+              { icon: "🎨", title: "Custom Add-ons", desc: "Upload inspiration photos, layer techniques, and let your technician bring your vision to life." },
+              { icon: "⭐", title: "Rewards Program", desc: "Earn points with every visit. Unlock exclusive discounts as you level up." },
+              { icon: "🗓️", title: "Manage Online", desc: "Book, modify, or cancel appointments anytime — no phone calls needed." },
             ].map((item) => (
               <div key={item.title} className="flex flex-col items-center gap-4">
                 <span className="text-5xl">{item.icon}</span>
