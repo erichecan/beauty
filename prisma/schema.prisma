@@ -173,6 +173,7 @@ model Customer {
   totalSpent   Decimal     @default(0) @db.Decimal(10, 2)
   pointBalance Int         @default(0)
   walletBalance Decimal    @default(0) @db.Decimal(10, 2)
+  tags         String[]    @default([])
   referralCode String?     @unique
   referredById String?
   createdAt    DateTime    @default(now())
