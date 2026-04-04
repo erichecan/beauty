@@ -3,10 +3,10 @@ import { LayoutDashboard, Calendar, Users, UserCog, Scissors, BarChart2, Setting
 
 const NAV = [
   { href: "/admin/dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/admin/appointments", label: "Appointments", icon: Calendar },
-  { href: "/admin/customers", label: "Customers", icon: Users },
-  { href: "/admin/staff", label: "Staff", icon: UserCog },
-  { href: "/admin/services", label: "Services", icon: Scissors },
+  { href: "/admin/appointments", label: "Calendar", icon: Calendar },
+  { href: "/admin/customers", label: "Clients", icon: Users },
+  { href: "/admin/staff", label: "Team", icon: UserCog },
+  { href: "/admin/services", label: "Catalog", icon: Scissors },
   { href: "/admin/stores", label: "Stores / QR", icon: QrCode },
   { href: "/admin/reports", label: "Reports", icon: BarChart2 },
   { href: "/admin/settings", label: "Settings", icon: Settings },
@@ -15,35 +15,35 @@ const NAV = [
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-screen flex bg-neutral-50">
-      {/* Sidebar */}
-      <aside className="w-56 bg-white border-r border-neutral-200 flex flex-col fixed h-full">
-        <div className="p-5 border-b border-neutral-100">
-          <Link href="/admin/dashboard" className="flex items-center gap-2">
+      {/* Sidebar — Fresha dark style (#0D1619 Bunker) */}
+      <aside className="w-[220px] bg-[#0D1619] flex flex-col fixed h-full">
+        <div className="px-5 py-5">
+          <Link href="/admin/dashboard" className="flex items-center gap-2.5 group">
             <span className="text-xl">💅</span>
             <div>
-              <p className="font-semibold text-sm text-neutral-900 leading-tight">Luxe Nails</p>
-              <p className="text-xs text-neutral-400">Admin Panel</p>
+              <p className="font-semibold text-sm text-white leading-tight group-hover:text-rose-300 transition-colors">Luxe Nails</p>
+              <p className="text-[11px] text-neutral-500">Admin</p>
             </div>
           </Link>
         </div>
 
-        <nav className="flex-1 p-3 space-y-0.5 overflow-y-auto">
+        <nav className="flex-1 px-3 space-y-0.5 overflow-y-auto">
           {NAV.map(({ href, label, icon: Icon }) => (
             <Link
               key={href}
               href={href}
-              className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm text-neutral-600 hover:bg-neutral-50 hover:text-neutral-900 transition-colors group"
+              className="flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm text-neutral-400 hover:bg-white/[0.08] hover:text-white transition-colors group"
             >
-              <Icon className="w-4 h-4 flex-shrink-0 text-neutral-400 group-hover:text-neutral-600" />
+              <Icon className="w-[18px] h-[18px] flex-shrink-0 text-neutral-500 group-hover:text-white transition-colors" />
               {label}
             </Link>
           ))}
         </nav>
 
-        <div className="p-3 border-t border-neutral-100">
+        <div className="px-3 py-4 border-t border-white/[0.06]">
           <Link
             href="/api/auth/signout"
-            className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm text-neutral-500 hover:bg-neutral-50 hover:text-neutral-900 transition-colors"
+            className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm text-neutral-500 hover:bg-white/[0.08] hover:text-neutral-300 transition-colors"
           >
             <LogOut className="w-4 h-4" />
             Sign Out
@@ -52,7 +52,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       </aside>
 
       {/* Main content */}
-      <main className="flex-1 ml-56 min-h-screen">
+      <main className="flex-1 ml-[220px] min-h-screen">
         {children}
       </main>
     </div>

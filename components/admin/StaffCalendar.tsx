@@ -347,6 +347,7 @@ export function StaffCalendar({ stores, defaultStoreId }: StaffCalendarProps) {
   const [visibleStaff, setVisibleStaff] = useState<Set<string>>(new Set());
   const [statusFilter, setStatusFilter] = useState<Set<string>>(new Set(STATUS_FILTERS));
   const [showFilters, setShowFilters] = useState(false);
+  const [quickAction, setQuickAction] = useState<{ staffId: string | null; time: string; top: number; left: number } | null>(null);
   const gridRef = useRef<HTMLDivElement>(null);
   const [currentTimePx, setCurrentTimePx] = useState<number | null>(null);
 
@@ -662,7 +663,27 @@ export function StaffCalendar({ stores, defaultStoreId }: StaffCalendarProps) {
             {/* Staff columns */}
             <div className="flex flex-1 divide-x divide-neutral-100">
               {columns.map(({ staff: s, appts, colorIdx }, colIdx) => (
-                <div key={colIdx} className="flex-1 min-w-[120px] relative" style={{ height: totalHeight }}>
+                <div
+                  key={colIdx}
+                  className="flex-1 min-w-[120px] relative cursor-pointer"
+                  style={{ height: totalHeight }}
+                  onClick={(e) => {
+                    // Quick action: click empty slot to create appointment
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    const y = e.clientY - rect.top + (gridRef.current?.scrollTop ?? 0);
+                    const slotIdx = Math.floor(y / slotHeight);
+                    const totalMin = HOUR_START * 60 + slotIdx * 30;
+                    const h = Math.floor(totalMin / 60);
+                    const m = totalMin % 60;
+                    const timeStr = `${h.toString().padStart(2, "0")}:${m.toString().padStart(2, "0")}`;
+                    setQuickAction({
+                      staffId: s?.id ?? null,
+                      time: timeStr,
+                      top: e.clientY,
+                      left: e.clientX,
+                    });
+                  }}
+                >
                   {/* Grid lines */}
                   {Array.from({ length: (HOUR_END - HOUR_START) * 2 }).map((_, i) => (
                     <div
@@ -692,7 +713,7 @@ export function StaffCalendar({ stores, defaultStoreId }: StaffCalendarProps) {
                     return (
                       <button
                         key={appt.id}
-                        onClick={() => setSelected(appt)}
+                        onClick={(e) => { e.stopPropagation(); setSelected(appt); }}
                         style={{ top: topPx, height: heightPx, left: 3, right: 3 }}
                         className={`absolute rounded-lg text-left overflow-hidden transition-all hover:brightness-[0.97] hover:shadow-md ${color.bg} border ${color.border} ${isMuted ? "opacity-60" : ""}`}
                       >
@@ -721,6 +742,35 @@ export function StaffCalendar({ stores, defaultStoreId }: StaffCalendarProps) {
           </div>
         )}
       </div>
+
+      {/* ── Quick Action Popup (Fresha: click empty slot) ──────── */}
+      {quickAction && (
+        <>
+          <div className="fixed inset-0 z-40" onClick={() => setQuickAction(null)} />
+          <div
+            className="fixed z-50 bg-white rounded-xl border border-neutral-200 shadow-xl p-1 min-w-[160px]"
+            style={{ top: Math.min(quickAction.top, window.innerHeight - 120), left: Math.min(quickAction.left, window.innerWidth - 180) }}
+          >
+            <p className="px-3 py-1.5 text-[10px] text-neutral-400 font-medium uppercase tracking-wider">
+              {quickAction.time} {quickAction.staffId ? `· ${staff.find((s) => s.id === quickAction.staffId)?.name}` : ""}
+            </p>
+            <button
+              onClick={() => { setQuickAction(null); /* TODO: open new appointment form */ }}
+              className="w-full text-left px-3 py-2 text-sm text-neutral-700 hover:bg-neutral-50 rounded-lg transition-colors flex items-center gap-2"
+            >
+              <span className="w-5 h-5 rounded bg-rose-100 flex items-center justify-center text-rose-500 text-xs">+</span>
+              New appointment
+            </button>
+            <button
+              onClick={() => setQuickAction(null)}
+              className="w-full text-left px-3 py-2 text-sm text-neutral-700 hover:bg-neutral-50 rounded-lg transition-colors flex items-center gap-2"
+            >
+              <span className="w-5 h-5 rounded bg-neutral-100 flex items-center justify-center text-neutral-500 text-xs">—</span>
+              Block time
+            </button>
+          </div>
+        </>
+      )}
 
       {/* ── Detail Drawer ────────────────────────────────────────── */}
       {selected && (
